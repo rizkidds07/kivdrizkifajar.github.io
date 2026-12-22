@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+    
+    <title>Eksplorasi Kuliner Jakarta Pusat - Peta Interaktif</title>
+    
+    <!-- Google Fonts: Montserrat -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="css/fontawesome-all.min.css">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="css/leaflet.css" />
+
+    <style>
+        :root {
+            --navy-blue: #1A365D;
+            --broken-white: #FAF9F6;
+            --accent-orange: #E86A33;
+            --text-gray: #4A5568;
+            --panel-bg: #FDF6E9;
+            --panel-header: #351C15;
+            --panel-accent: #C27D5B;
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            font-family: 'Montserrat', system-ui, sans-serif;
+            overflow: hidden;
+            background-color: var(--broken-white);
+        }
+
+        #map { width: 100vw; height: 100vh; z-index: 1; }
+
+        /* ==========================================
+           1. PANEL UI KIRI (Diselaraskan Dgn Landing Page)
+        ========================================== */
+        .ui-panel-left {
+            position: absolute; top: 20px; left: 20px; width: 340px; max-height: calc(100vh - 40px);
+            background: rgba(250, 249, 246, 0.94); /* Broken White Transparan */
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            z-index: 1000; border-radius: 20px; 
+            box-shadow: 0 15px 35px rgba(26, 54, 93, 0.15);
+            border: 1px solid rgba(26, 54, 93, 0.12);
+            display: flex; flex-direction: column;
+        }
+
+        .panel-header-left { 
+            padding: 20px; 
+            border-bottom: 1px solid rgba(26, 54, 93, 0.1); 
+        }
+        
+        /* Tombol Kembali ke Beranda Style Landing Page */
+        .btn-back-home {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--broken-white);
+            background: var(--navy-blue);
+            padding: 8px 14px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+            box-shadow: 0 4px 12px rgba(26, 54, 93, 0.2);
+            transition: all 0.3s ease;
+        }
+        .btn-back-home:hover {
+            background: var(--accent-orange);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(232, 106, 51, 0.3);
+        }
+
+        .panel-header-left h2 { 
+            margin: 0 0 4px 0; 
+            font-size: 20px; 
+            font-weight: 800;
+            color: var(--navy-blue); 
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-header-left h2 i { color: var(--accent-orange); }
+
+        .panel-header-left p { 
+            margin: 0 0 16px 0; 
+            font-size: 12px; 
+            color: var(--text-gray); 
+            font-weight: 500;
+        }
+
+        /* Input Pencarian & Dropdown Serasi */
+        .input-group { margin-bottom: 10px; }
+        .input-group input, .input-group select {
+            width: 100%; 
+            padding: 11px 14px; 
+            border: 1px solid rgba(26, 54, 93, 0.2); 
+            border-radius: 10px;
+            background: #ffffff;
+            font-family: 'Montserrat', system-ui, sans-serif; 
+            font-size: 12px; 
+            font-weight: 600;
+            color: var(--navy-blue);
+            box-sizing: border-box;
+            transition: all 0.25s ease;
+        }
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            border-color: var(--accent-orange);
+            box-shadow: 0 0 0 3px rgba(232, 106, 51, 0.15);
+        }
+
+        /* Indikator Counter */
+        #filterCount {
+            font-size: 11px; 
+            color: var(--accent-orange); 
+            font-weight: 700; 
+            margin-top: 6px;
+            letter-spacing: 0.3px;
+        }
+
+        /* List Scrollable */
+        .list-container { 
+            flex-grow: 1; 
+            overflow-y: auto; 
+            padding: 8px 0; 
+        }
+        .list-container::-webkit-scrollbar { width: 5px; }
+        .list-container::-webkit-scrollbar-thumb { 
+            background: rgba(26, 54, 93, 0.2); 
+            border-radius: 4px; 
+        }
+
+        .list-item { 
+            padding: 14px 20px; 
+            border-bottom: 1px solid rgba(26, 54, 93, 0.05); 
+            cursor: pointer; 
+            transition: all 0.2s ease; 
+            border-left: 3px solid transparent;
+        }
+        .list-item:hover { 
+            background: rgba(232, 106, 51, 0.08); 
+            border-left-color: var(--accent-orange);
+            padding-left: 23px;
+        }
+        .list-item h4 { 
+            margin: 0 0 4px 0; 
+            font-size: 14px; 
+            font-weight: 700;
+            color: var(--navy-blue); 
+        }
+        .list-item p { 
+            margin: 0; 
+            font-size: 11px; 
+            color: var(--text-gray); 
+            font-weight: 500;
+        }
+
+        /* Marker Vector Pin */
+        .custom-pin-marker { background: transparent; border: none; }
+        .pin-badge {
+            width: 30px; height: 30px; border-radius: 50%; color: #ffffff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 2px solid #ffffff; transition: transform 0.2s ease;
+        }
+        .pin-badge:hover { transform: scale(1.25); z-index: 999; }
+
+        /* Panel Custom Layer (Kanan Atas) */
+        .custom-layer-control {
+            position: absolute; top: 20px; right: 20px; width: 280px;
+            background: var(--panel-bg); z-index: 1000;
+            border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            overflow: hidden; font-family: 'Montserrat', system-ui, sans-serif;
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        .clc-header {
+            background: var(--panel-header); color: white;
+            padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; font-weight: 800; font-size: 12px; letter-spacing: 0.5px;
+        }
+        .clc-body { padding: 16px; display: block; }
+        .clc-section-title { font-weight: 700; font-size: 13px; color: var(--panel-header); margin: 0 0 10px 0; }
+        .layer-item {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 10px; font-size: 12px; color: var(--panel-header); font-weight: 600;
+        }
+        .layer-label-group { display: flex; align-items: center; gap: 10px; }
+        .layer-icon { 
+            width: 22px; height: 22px; border: 1.5px solid var(--panel-header); 
+            border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 10px; 
+        }
+        .layer-icon.line { border-radius: 0; border: none; font-size: 14px; font-weight: 900;}
+        .custom-checkbox {
+            appearance: none; width: 18px; height: 18px; border: 2px solid var(--panel-accent);
+            border-radius: 4px; background: transparent; cursor: pointer; position: relative;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .custom-checkbox:checked { background: var(--panel-accent); }
+        .custom-checkbox:checked::after {
+            content: '\f00c'; font-family: 'Font Awesome 5 Free'; font-weight: 900; color: white; font-size: 10px;
+        }
+        .basemap-group { display: flex; gap: 6px; margin-top: 10px; }
+        .btn-basemap {
+            flex: 1; padding: 7px 0; background: white; border: 1px solid #ddd;
+            color: var(--panel-header); font-family: 'Montserrat', system-ui, sans-serif; font-weight: 700;
+            font-size: 11px; border-radius: 6px; cursor: pointer; transition: 0.2s; text-align: center;
+        }
+        .btn-basemap.active { background: var(--panel-header); color: white; border-color: var(--panel-header); }
+
+        /* Kontrol Kanan Bawah */
+        .map-controls-bottom {
+            position: absolute; bottom: 30px; right: 20px; z-index: 1000;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .btn-control {
+            width: 44px; height: 44px; background: white; border: none;
+            border-radius: 12px; box-shadow: 0 6px 18px rgba(26, 54, 93, 0.15);
+            cursor: pointer; font-size: 18px; color: var(--navy-blue);
+            display: flex; justify-content: center; align-items: center; transition: all 0.2s ease;
+        }
+        .btn-control:hover { 
+            background: var(--navy-blue); 
+            color: var(--broken-white);
+            transform: translateY(-2px);
+        }
+
+        /* Popup Custom */
+        .leaflet-popup-content-wrapper { 
+            border-radius: 16px; 
+            box-shadow: 0 10px 30px rgba(26, 54, 93, 0.2); 
+            background: var(--broken-white);
+        }
+        .leaflet-popup-content { 
+            font-family: 'Montserrat', system-ui, sans-serif; 
+            margin: 16px; 
+            max-width: 280px; 
+            max-height: 350px; 
+            overflow-y: auto; 
+        }
+        .popup-title { 
+            font-weight: 800; 
+            font-size: 15px; 
+            border-bottom: 2px solid var(--accent-orange); 
+            padding-bottom: 6px; 
+            margin-bottom: 10px;
+            color: var(--navy-blue);
+        }
+        
+        .btn-gmaps {
+            display: block; text-align: center; background: var(--navy-blue); color: #ffffff !important; 
+            text-decoration: none; padding: 9px; border-radius: 8px; font-size: 11px; 
+            font-weight: 700; margin-top: 12px; transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(26, 54, 93, 0.2);
+        }
+        .btn-gmaps:hover { background: var(--accent-orange); }
+
+        @media (max-width: 768px) {
+            .ui-panel-left { top: auto; bottom: 0; left: 0; width: 100%; height: 42vh; border-radius: 24px 24px 0 0; }
+            .map-controls-bottom { bottom: 44vh; }
+            .custom-layer-control { width: 220px; }
+        }
+            .quick-nav{display:flex; gap:8px;margin-bottom:12px;flex-wrap:wrap}
+        .quick-nav a{display:inline-flex;gap:6px;align-items:center;border:1px solid #d8dde4;padding:6px 9px;border-radius:8px;color:#1a365d;background:white;font-size:11px;font-weight:700;text-decoration:none}
+        .quick-nav a:hover{color:#c84d20;border-color:#c84d20}
+        .base-status{font:11px system-ui,sans-serif;background:#fffE;padding:4px 7px;border-radius:5px;max-width:230px}
+        .base-status:empty{display:none}
+        .basemap-group{flex-wrap:wrap}
+    </style>
+</head>
+<body>
+
+    <!-- Panel Kiri (Box UI Diselaraskan) -->
+    <div class="ui-panel-left">
+        <div class="panel-header-left">
+            <a href="index.html" class="btn-back-home">
+                <i class="fas fa-arrow-left"></i> Kembali ke Beranda
+            </a>
+            <div class="quick-nav"><a href="story.html"><i class="fas fa-book-open"></i> StoryMap</a><a href="dashboard.html"><i class="fas fa-chart-bar"></i> Dashboard</a></div><h2><i class="fas fa-utensils"></i> Kuliner Jakpus</h2>
+            <p>Temukan rasa favoritmu di Jakarta Pusat</p>
+            
+            <div class="input-group">
+                <input type="text" id="searchInput" placeholder="🔍 Cari nama tempat...">
+            </div>
+            
+            <div class="input-group" style="margin-bottom: 4px;">
+                <select id="filterFasilitas">
+                    <option value="all">Semua Fasilitas</option>
+                </select>
+            </div>
+            
+            <div id="filterCount">Menampilkan 0 lokasi</div>
+        </div>
+        <div id="restaurantList" class="list-container"></div>
+    </div>
+
+    <!-- Panel Kanan Atas: Custom Layer & Basemap -->
+    <div class="custom-layer-control">
+        <div class="clc-header" onclick="toggleLayerPanel()">
+            <span>LAPISAN & BASEMAP</span>
+            <i id="clc-arrow" class="fas fa-chevron-down"></i>
+        </div>
+        <div class="clc-body" id="clc-body">
+            <h3 class="clc-section-title">Layer</h3>
+            
+            <label class="layer-item" style="margin-bottom: 6px;">
+                <div class="layer-label-group">
+                    <div class="layer-icon"><i class="fas fa-utensils"></i></div>
+                    <span>Titik Kuliner</span>
+                </div>
+                <input type="checkbox" class="custom-checkbox" id="toggleKuliner" checked>
+            </label>
+
+            <!-- Legenda Warna Kategori -->
+            <div style="margin: 0 0 14px 32px; font-size: 11px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; color: var(--panel-header); font-weight:600;">
+                <span><i class="fas fa-circle" style="color:#DC2626;"></i> Restoran</span>
+                <span><i class="fas fa-circle" style="color:#D97706;"></i> Kafe</span>
+                <span><i class="fas fa-circle" style="color:#16A34A;"></i> Kedai</span>
+                <span><i class="fas fa-circle" style="color:#9333EA;"></i> Jajanan</span>
+            </div>
+
+            <label class="layer-item">
+                <div class="layer-label-group">
+                    <div class="layer-icon line">- -</div>
+                    <span>Batas Kecamatan</span>
+                </div>
+                <input type="checkbox" class="custom-checkbox" id="toggleKecamatan" checked>
+            </label>
+
+            <h3 class="clc-section-title" style="margin-top: 18px;">
+                <i class="fas fa-map" style="margin-right:4px;"></i> Peta Dasar
+            </h3>
+            
+            <div class="basemap-group">
+                <button class="btn-basemap" id="btn-local" onclick="setBasemap('local')">Lokal</button><button class="btn-basemap active" id="btn-road" onclick="setBasemap('road')">Road</button>
+                <button class="btn-basemap" id="btn-satelit" onclick="setBasemap('satelit')">Satelit</button>
+                <button class="btn-basemap" id="btn-hybrid" onclick="setBasemap('hybrid')">Hybrid</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kontrol Kanan Bawah -->
+    <div class="map-controls-bottom">
+        <button class="btn-control" onclick="locateUser()" title="Lokasi Saya">
+            <i class="fas fa-crosshairs"></i>
+        </button>
+        <button class="btn-control" onclick="map.zoomIn()" title="Zoom In"><i class="fas fa-plus"></i></button>
+        <button class="btn-control" onclick="map.zoomOut()" title="Zoom Out"><i class="fas fa-minus"></i></button>
+    </div>
+
+    <div id="map"></div>
+
+    <!-- Script Libraries & Data -->
+    <script src="js/leaflet.js"></script>
+    <script src="data/Kecamatan_JAKPUS_LN_1.js"></script>
+    <script src="data/Titik_Kuliner_Jakpus_2.js"></script>
+
+    <script>
+        // 1. INISIALISASI PETA
+        var map = L.map('map', { zoomControl: false }).setView([-6.183, 106.840], 13);
+        
+        L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+        // 2. BASEMAP ESRI
+        // Street Map sebagai tampilan jalan utama.
+        var mapRoad = L.tileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+            { maxZoom: 19, attribution: 'Tiles &copy; Esri, HERE, Garmin, USGS, NGA, EPA, NPS' }
+        );
+        // Citra satelit Esri.
+        var mapSatelit = L.tileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }
+        );
+        // Hybrid: citra satelit ditambah label batas dan nama tempat.
+        var mapHybrid = L.layerGroup([
+            L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }
+            ),
+            L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 19, attribution: 'Labels &copy; Esri' }
+            )
+        ]);
+
+        mapRoad.addTo(map);
+        const mapStatus = L.control({position:'bottomleft'});
+        mapStatus.onAdd = () => {const el=L.DomUtil.create('div','base-status');el.textContent='Memuat peta dasar Esri…';return el;};
+        mapStatus.addTo(map);
+        [mapRoad,mapSatelit,...mapHybrid.getLayers()].forEach(layer=>{
+            layer.on('tileerror',()=>{if(map.hasLayer(layer))mapStatus.getContainer().textContent='Tile tidak tersedia · gunakan Lokal';});
+            layer.on('tileload',()=>{if(map.hasLayer(layer))mapStatus.getContainer().textContent='';});
+        });
+
+        var mapLocal = L.layerGroup();
+        var currentBasemap = mapRoad;
+        function setBasemap(type) {
+            map.removeLayer(currentBasemap);
+            document.querySelectorAll('.btn-basemap').forEach(btn => btn.classList.remove('active'));
+            
+            if(type === 'local') { currentBasemap = mapLocal; document.getElementById('btn-local').classList.add('active'); }
+            if(type === 'road') { currentBasemap = mapRoad; document.getElementById('btn-road').classList.add('active'); }
+            if(type === 'satelit') { currentBasemap = mapSatelit; document.getElementById('btn-satelit').classList.add('active'); }
+            if(type === 'hybrid') { currentBasemap = mapHybrid; document.getElementById('btn-hybrid').classList.add('active'); }
+            
+            currentBasemap.addTo(map);
+            mapStatus.getContainer().textContent=type==="local"?"Peta batas wilayah lokal · tanpa jaringan jalan":"";
+        }
+
+        // 3. LAYER BATAS KECAMATAN
+        var layerKecamatan = L.geoJSON(json_Kecamatan_JAKPUS_LN_1, {
+            style: { color: '#1A365D', weight: 2, dashArray: '5, 8', fillOpacity: 0.05, fillColor: '#1A365D' }
+        }).addTo(map);
+
+        // 4. GENERATOR MARKER VECTOR DINAMIS
+        function createCategoryIcon(kategori) {
+            let bgColor = '#E86A33';
+            let iconClass = 'fa-utensils';
+
+            const kat = (kategori || '').toLowerCase();
+            if (kat.includes('kafe') || kat.includes('cafe')) {
+                bgColor = '#D97706';
+                iconClass = 'fa-coffee';
+            } else if (kat.includes('restoran') || kat.includes('resto')) {
+                bgColor = '#DC2626';
+                iconClass = 'fa-utensils';
+            } else if (kat.includes('kedai')) {
+                bgColor = '#16A34A';
+                iconClass = 'fa-store';
+            } else if (kat.includes('jajanan')) {
+                bgColor = '#9333EA';
+                iconClass = 'fa-dot-circle';
+            }
+
+            return L.divIcon({
+                className: 'custom-pin-marker',
+                html: `<div class="pin-badge" style="background-color: ${bgColor};">
+                        <i class="fas ${iconClass}"></i>
+                       </div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -15]
+            });
+        }
+
+        var kulinerLayerGroup = L.featureGroup().addTo(map);
+        var markerArray = [];
+
+        // FUNGSI POPUP DINAMIS - Lengkap dengan Seluruh Atribut Data Spasial
+        function generatePopupContent(props, latlng) {
+            var gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${latlng.lat},${latlng.lng}`;
+            
+            function renderRow(icon, label, value) {
+                if (value === null || value === undefined || String(value).trim() === '' || String(value).toLowerCase() === 'null') {
+                    return '';
+                }
+                return `
+                    <div style="font-size:12px; margin-bottom:5px; color:#4A5568;">
+                        <strong style="color:#1A365D;">${icon} ${label}:</strong> ${value}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="popup-title">${props['Nama'] || 'Tanpa Nama'}</div>
+                ${renderRow('🏷️', 'Kategori', props['Kategori'])}
+                ${renderRow('📍', 'Alamat', props['Alamat'])}
+                ${renderRow('🏛️', 'Kecamatan', props['Kecamatan'])}
+                ${renderRow('💰', 'Harga', props['Harga'])}
+                ${renderRow('⏰', 'Jam Buka', props['Jam Buka'])}
+                ${renderRow('⭐', 'Rating', props['Rating'])}
+                ${renderRow('🛋️', 'Fasilitas', props['Fasilitas'])}
+                ${renderRow('🛎️', 'Layanan', props['Layanan'])}
+                ${renderRow('♿', 'Akses Disabilitas', props['Akses Disabilitas'])}
+                ${renderRow('📝', 'Deskripsi', props['Deskripsi'])}
+                
+                <a href="${gmapsUrl}" target="_blank" class="btn-gmaps">
+                   🧭 Petunjuk Arah (Google Maps)
+                </a>
+            `;
+        }
+
+        function renderMapPoints(dataFeatures) {
+            kulinerLayerGroup.clearLayers();
+            markerArray = [];
+            L.geoJSON(dataFeatures, {
+                pointToLayer: function (feature, latlng) {
+                    var categoryIcon = createCategoryIcon(feature.properties['Kategori']);
+                    var marker = L.marker(latlng, { icon: categoryIcon });
+                    
+                    marker.bindPopup(generatePopupContent(feature.properties, latlng));
+                    marker.feature = feature;
+                    kulinerLayerGroup.addLayer(marker);
+                    markerArray.push(marker);
+                    return marker;
+                }
+            });
+        }
+
+        // 5. CONTROL LAYER CHECKBOX
+        document.getElementById('toggleKuliner').addEventListener('change', function() {
+            if(this.checked) map.addLayer(kulinerLayerGroup);
+            else map.removeLayer(kulinerLayerGroup);
+        });
+
+        document.getElementById('toggleKecamatan').addEventListener('change', function() {
+            if(this.checked) map.addLayer(layerKecamatan);
+            else map.removeLayer(layerKecamatan);
+        });
+
+        function toggleLayerPanel() {
+            const body = document.getElementById('clc-body');
+            const arrow = document.getElementById('clc-arrow');
+            if(body.style.display === 'none') {
+                body.style.display = 'block';
+                arrow.className = 'fas fa-chevron-down';
+            } else {
+                body.style.display = 'none';
+                arrow.className = 'fas fa-chevron-left';
+            }
+        }
+
+        // 6. SEARCH & FILTER
+        const dataKuliner = json_Titik_Kuliner_Jakpus_2.features;
+        const listContainer = document.getElementById('restaurantList');
+        const searchInput = document.getElementById('searchInput');
+        const filterFasilitas = document.getElementById('filterFasilitas');
+        const filterCount = document.getElementById('filterCount');
+
+        function renderList(features) {
+            listContainer.innerHTML = '';
+            features.forEach((feature) => {
+                const props = feature.properties;
+                const listItem = document.createElement('div');
+                listItem.className = 'list-item';
+                listItem.innerHTML = `<h4>${props['Nama']}</h4><p>📍 ${props['Kecamatan']} | ${props['Kategori']}</p>`;
+                listItem.addEventListener('click', () => {
+                    const latlng = [feature.geometry.coordinates[1], feature.geometry.coordinates[0]];
+                    map.flyTo(latlng, 17, { duration: 1.5 });
+                    markerArray.forEach(m => { if (m.feature.properties.Nama === props.Nama) m.openPopup(); });
+                });
+                listContainer.appendChild(listItem);
+            });
+        }
+
+        function populateFilterDropdown() {
+            let fasSet = new Set();
+            dataKuliner.forEach(f => {
+                if (f.properties['Fasilitas']) f.properties['Fasilitas'].split(',').forEach(i => fasSet.add(i.trim()));
+            });
+            fasSet.forEach(fas => {
+                if(fas) filterFasilitas.innerHTML += `<option value="${fas.toLowerCase()}">${fas}</option>`;
+            });
+        }
+
+        function applyFilters() {
+            const txt = searchInput.value.toLowerCase();
+            const fil = filterFasilitas.value.toLowerCase();
+            const filtered = dataKuliner.filter(f => {
+                return (f.properties['Nama']||'').toLowerCase().includes(txt) && 
+                       (fil === 'all' || (f.properties['Fasilitas']||'').toLowerCase().includes(fil));
+            });
+            
+            renderMapPoints(filtered);
+            renderList(filtered);
+            filterCount.textContent = `Menampilkan ${filtered.length} lokasi`;
+            
+            if(!document.getElementById('toggleKuliner').checked) map.removeLayer(kulinerLayerGroup);
+        }
+
+        searchInput.addEventListener('input', applyFilters);
+        filterFasilitas.addEventListener('change', applyFilters);
+
+        // Inisialisasi awal
+        renderMapPoints(dataKuliner);
+        renderList(dataKuliner);
+        populateFilterDropdown();
+        filterCount.textContent = `Menampilkan ${dataKuliner.length} lokasi`;
+
+        // 7. FITUR LOKASI PENGGUNA
+        var userMarker = null;
+        var userAccuracyCircle = null;
+
+        function locateUser() {
+            document.querySelector('.fa-crosshairs').classList.add('fa-fade');
+            map.locate({setView: true, maxZoom: 16, enableHighAccuracy: true});
+        }
+
+        map.on('locationfound', function(e) {
+            document.querySelector('.fa-crosshairs').classList.remove('fa-fade');
+            var radius = e.accuracy / 2;
+            
+            if(userMarker) { map.removeLayer(userMarker); map.removeLayer(userAccuracyCircle); }
+            
+            userAccuracyCircle = L.circle(e.latlng, {radius: radius, color: '#4285F4', fillColor: '#4285F4', fillOpacity: 0.2}).addTo(map);
+            userMarker = L.circleMarker(e.latlng, {
+                radius: 8, fillColor: '#4285F4', color: '#fff', weight: 3, opacity: 1, fillOpacity: 1
+            }).addTo(map).bindPopup("<b>Anda berada di sini</b><br>Akurasi: " + Math.round(radius) + " meter").openPopup();
+        });
+
+        map.on('locationerror', function(e) {
+            document.querySelector('.fa-crosshairs').classList.remove('fa-fade');
+            alert("Akses lokasi ditolak atau tidak ditemukan.");
+        });
+
+    </script>
+</body>
+</html>

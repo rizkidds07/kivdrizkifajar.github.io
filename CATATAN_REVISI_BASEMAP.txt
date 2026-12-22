@@ -1,0 +1,7 @@
+REVISI BASEMAP
+
+- StoryMap: Esri World Street Map.
+- Peta interaktif: Esri World Street Map, Esri World Imagery, dan Esri Hybrid (imagery + labels).
+- Basemap OSM/CARTO pada StoryMap diganti karena tile yang tampil pada browser menunjukkan HTTP 403 / access blocked.
+- Semua basemap memerlukan koneksi internet.
+- Jalankan melalui local server: python -m http.server 8000

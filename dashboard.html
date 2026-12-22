@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Dashboard interaktif persebaran dan karakteristik kuliner Jakarta Pusat.">
+<title>Dashboard Kuliner | Kuliner Jakpus</title>
+<link rel="stylesheet" href="css/fontawesome-all.min.css"><link rel="stylesheet" href="css/leaflet.css"><link rel="stylesheet" href="css/portal.css"><link rel="stylesheet" href="css/dashboard.css">
+</head>
+<body>
+<a class="skip" href="#main">Langsung ke dashboard</a>
+<header class="topbar"><div class="shell"><a class="brand" href="index.html"><span class="brand-icon"><i class="fas fa-utensils" aria-hidden="true"></i></span>Kuliner Jakpus</a><nav class="nav" aria-label="Navigasi utama"><a href="index.html">Beranda</a><a href="story.html">StoryMap</a><a href="map.html">Peta interaktif</a><a href="dashboard.html" aria-current="page">Dashboard</a></nav></div></header>
+<main class="shell dashboard" id="main">
+<div class="intro"><div><div class="eyebrow">Analisis spasial kuliner</div><h1>Dashboard Kuliner Jakarta Pusat</h1><p>Bandingkan persebaran, kategori, harga, rating, dan aksesibilitas tempat makan berdasarkan data proyek.</p></div><div class="intro-actions"><a class="btn" href="story.html"><i class="fas fa-book-open" aria-hidden="true"></i> StoryMap</a><button class="btn primary" id="export"><i class="fas fa-download" aria-hidden="true"></i> Ekspor CSV</button></div></div>
+<section class="card filter-panel" aria-label="Filter data">
+<div class="filter-top"><h2><i class="fas fa-filter" aria-hidden="true"></i> Filter dashboard</h2><button id="reset" class="btn small"><i class="fas fa-sync-alt" aria-hidden="true"></i> Reset</button></div>
+<div class="filter-grid">
+<label class="field"><span>Cari nama tempat</span><input id="search" type="search" placeholder="Mis. bakmi, kopi…"></label>
+<label class="field"><span>Kecamatan</span><select id="district"><option value="">Semua kecamatan</option></select></label>
+<label class="field"><span>Kategori</span><select id="category"><option value="">Semua kategori</option></select></label>
+<label class="field"><span>Batas atas harga</span><select id="price"><option value="">Semua harga</option><option value="low">≤ Rp50.000</option><option value="mid">Rp50.001–100.000</option><option value="high">> Rp100.000</option><option value="unknown">Tidak diketahui</option></select></label>
+<label class="field"><span>Rating</span><select id="rating"><option value="">Semua rating</option><option value="48">≥ 4,8</option><option value="45">4,5–4,7</option><option value="under">Di bawah 4,5</option><option value="unknown">Tidak diketahui</option></select></label>
+<label class="field"><span>Akses disabilitas</span><select id="access"><option value="">Semua akses</option><option value="Ya">Tersedia</option><option value="Tidak">Tidak tersedia</option><option value="unknown">Tidak diketahui</option></select></label>
+</div>
+<div class="filter-result"><span id="result" role="status" aria-live="polite">Memuat data…</span><span class="active-filters" id="active-filters"></span></div></section>
+<section class="kpi-grid" aria-label="Indikator utama">
+<article class="card kpi"><div class="kpi-content"><p class="kpi-label">Lokasi kuliner</p><strong id="k-total">—</strong><small id="k-total-sub"></small></div><span class="kpi-icon"><i class="fas fa-map-marker-alt" aria-hidden="true"></i></span></article>
+<article class="card kpi"><div class="kpi-content"><p class="kpi-label">Kecamatan terwakili</p><strong id="k-district">—</strong><small id="k-district-sub"></small></div><span class="kpi-icon"><i class="fas fa-map" aria-hidden="true"></i></span></article>
+<article class="card kpi"><div class="kpi-content"><p class="kpi-label">Rata-rata rating</p><strong id="k-rating">—</strong><small id="k-rating-sub"></small></div><span class="kpi-icon"><i class="fas fa-star" aria-hidden="true"></i></span></article>
+<article class="card kpi"><div class="kpi-content"><p class="kpi-label">Memiliki akses disabilitas</p><strong id="k-access">—</strong><small id="k-access-sub"></small></div><span class="kpi-icon"><i class="fas fa-wheelchair" aria-hidden="true"></i></span></article>
+</section>
+<div class="main-grid">
+<section class="card map-card" aria-labelledby="map-title"><div class="panel-head"><div><h2 id="map-title">Peta persebaran</h2><p>Marker mengikuti filter. Klik titik untuk melihat informasi.</p></div><span class="subtle" id="map-count"></span></div>
+<div class="map-actions"><label>Tema <select id="theme"><option value="category">Kategori</option><option value="price">Harga</option><option value="rating">Rating</option><option value="access">Akses disabilitas</option></select></label><label>Peta dasar <select id="basemap"><option value="local">Batas wilayah (lokal)</option><option value="road">Esri Jalan</option><option value="satellite">Esri Satelit</option></select></label><button class="btn small" id="fit"><i class="fas fa-crosshairs" aria-hidden="true"></i> Cakupan</button></div>
+<div class="map-wrap"><div id="dash-map" role="region" aria-label="Peta interaktif lokasi kuliner Jakarta Pusat"></div><div class="map-notice" id="map-notice">Peta wilayah lokal · tanpa jaringan jalan</div></div><div class="map-legend" id="map-legend"></div></section>
+<section class="card chart-card"><div class="panel-head"><div><h2>Lokasi per kecamatan</h2><p>Pilih batang untuk memfilter seluruh dashboard.</p></div><i class="fas fa-chart-bar muted" aria-hidden="true"></i></div><div class="bar-chart" id="district-chart"></div><p class="chart-note">Jumlah titik pada dataset, bukan jumlah seluruh tempat makan di wilayah tersebut. Kecamatan dengan 0 titik tetap ditampilkan.</p></section>
+</div>
+<div class="section-head"><h2>Karakteristik tempat makan</h2><p class="subtle">Klik kategori, harga, atau rating untuk menyaring data.</p></div>
+<div class="analysis-grid">
+<section class="card chart-card"><div class="panel-head"><div><h2>Komposisi kategori</h2><p>Proporsi jenis tempat kuliner</p></div><i class="fas fa-chart-pie muted" aria-hidden="true"></i></div><div class="donut-layout"><div class="donut" id="category-donut" role="img"><div class="donut-center"><strong id="donut-total">0</strong>lokasi</div></div><div class="legend-list" id="category-chart"></div></div></section>
+<section class="card chart-card"><div class="panel-head"><div><h2>Distribusi harga</h2><p>Dikelompokkan menurut batas atas kisaran harga</p></div><i class="fas fa-tag muted" aria-hidden="true"></i></div><div class="bar-chart" id="price-chart"></div><p class="chart-note">Harga sesuai catatan data, bukan harga aktual yang diverifikasi.</p></section>
+<section class="card chart-card"><div class="panel-head"><div><h2>Distribusi rating</h2><p>Rating sebagaimana tercatat dalam dataset</p></div><i class="fas fa-star muted" aria-hidden="true"></i></div><div class="bar-chart" id="rating-chart"></div><p class="chart-note" id="rating-note"></p></section>
+<section class="card chart-card"><div class="panel-head"><div><h2>Aksesibilitas</h2><p>Ketersediaan akses disabilitas</p></div><i class="fas fa-wheelchair muted" aria-hidden="true"></i></div><div id="access-split" class="splitbar"></div><div class="bar-chart" id="access-chart"></div></section>
+<section class="card chart-card"><div class="panel-head"><div><h2>Fasilitas tercatat</h2><p>Satu tempat dapat punya beberapa fasilitas</p></div><i class="fas fa-list muted" aria-hidden="true"></i></div><div class="bar-chart" id="facility-chart"></div></section>
+<section class="card chart-card"><div class="panel-head"><div><h2>Layanan tersedia</h2><p>Satu tempat dapat punya beberapa layanan</p></div><i class="fas fa-utensils muted" aria-hidden="true"></i></div><div class="bar-chart" id="service-chart"></div></section>
+</div>
+<aside class="callout"><i class="fas fa-info-circle" aria-hidden="true"></i><div><h3>Ringkasan pilihan saat ini</h3><p id="insight" aria-live="polite"></p></div></aside>
+<div class="section-head"><h2>Jelajahi data lokasi</h2><p class="subtle">Klik nama tempat untuk menuju titik di peta.</p></div>
+<section class="card data-card" aria-label="Daftar lokasi kuliner"><div class="panel-head"><div><h2>Daftar tempat kuliner</h2><p id="table-desc"></p></div><div class="table-actions"><label class="subtle" for="sort">Urutkan</label><select id="sort"><option value="name">Nama A–Z</option><option value="rating">Rating tertinggi</option><option value="price">Batas harga terendah</option><option value="district">Kecamatan A–Z</option></select><button class="btn small" id="export-table"><i class="fas fa-download" aria-hidden="true"></i> CSV</button></div></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Tempat kuliner</th><th>Kecamatan</th><th>Kategori</th><th>Kisaran harga</th><th>Rating</th><th>Akses disabilitas</th></tr></thead><tbody id="rows"></tbody></table></div><div class="table-foot"><span id="table-foot"></span><span>CSV berisi atribut dan koordinat lokasi terpilih.</span></div></section>
+<details class="card method"><summary>Catatan data dan metode</summary><ul><li>Data utama: layer <code>Titik_Kuliner_Jakpus_2</code> dari proyek WebGIS; batas kecamatan: layer <code>Kecamatan_JAKPUS_LN_1</code>, Lapak GIS 2024 sesuai atribut data.</li><li>Semua grafik dan indikator dihitung dari data yang sedang terpilih. Rata-rata rating hanya memakai rating numerik yang valid; persentase akses menggunakan seluruh titik terpilih sebagai penyebut.</li><li>Harga dibagi berdasarkan nilai maksimum kisaran harga. Satu catatan memiliki format harga tidak lazim (Rp75.000–Rp2000.000); nilai asli dipertahankan dan perlu diverifikasi bila akan digunakan untuk keputusan.</li><li>Lokasi dan atribut bukan sensus seluruh usaha kuliner. Harga, rating, jam buka dan aksesibilitas mungkin berubah. Tidak ada klaim validasi lapangan atau sumber asal titik yang tidak tercatat dalam proyek.</li><li>Peta wilayah lokal memakai garis batas asli tanpa jaringan jalan. Jika diperlukan, gunakan basemap Esri secara opsional dengan koneksi internet.</li></ul></details>
+</main>
+<footer class="page-footer"><div class="shell">Project UAS Kartografi Terintegrasi &amp; Visualisasi Data (KIVD) · Kuliner Jakpus</div></footer>
+<script src="js/leaflet.js"></script><script src="data/Kecamatan_JAKPUS_LN_1.js"></script><script src="data/Titik_Kuliner_Jakpus_2.js"></script><script src="js/dashboard.js"></script>
+</body></html>

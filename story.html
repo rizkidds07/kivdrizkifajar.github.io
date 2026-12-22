@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Story Map Kuliner Jakarta Pusat</title>
+    <meta name="description" content="Story map yang menceritakan sebaran 30 tempat makan di Jakarta Pusat: kecamatan, jenis kuliner, harga, rating, dan akses disabilitas.">
+
+    <!-- Font & ikon: sama seperti index.html dan map.html -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/fontawesome-all.min.css">
+    <link rel="stylesheet" href="css/leaflet.css">
+
+    <style>
+        :root {
+            --navy: #1A365D;
+            --paper: #FAF9F6;
+            --orange: #E86A33;
+            --orange-deep: #C4511F;
+            --gray: #4A5568;
+            --line: rgba(26, 54, 93, 0.12);
+            --yes: #16A34A;
+            --no: #94A3B8;
+            --col: clamp(380px, 34vw, 500px);
+            --mapH: 44vh;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            font-family: 'Montserrat', system-ui, sans-serif;
+            background: var(--paper);
+            color: var(--navy);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        a:focus-visible, button:focus-visible {
+            outline: 3px solid var(--orange-deep);
+            outline-offset: 2px;
+        }
+
+        /* ---------- Peta (tetap di layar) ---------- */
+        #map {
+            position: fixed;
+            top: 0; right: 0; bottom: 0; left: var(--col);
+            z-index: 3;
+            background: #e8ecef;
+        }
+        #progress {
+            position: fixed; top: 0; left: 0;
+            height: 3px; width: 0;
+            background: var(--orange);
+            z-index: 3000;
+        }
+
+        /* ---------- Kolom cerita ---------- */
+        #story {
+            position: relative;
+            z-index: 2;
+            width: var(--col);
+            background: var(--paper);
+            border-right: 1px solid var(--line);
+        }
+        .scene {
+            position: relative;
+            isolation: isolate;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding: 56px 30px;
+            background: #e9e3d9;
+            overflow: hidden;
+        }
+        /* Foto kuliner menjadi latar tiap bab, dengan lapisan terang agar teks tetap terbaca. */
+        .scene::before {
+            content: "";
+            position: absolute;
+            z-index: -2;
+            inset: 0;
+            background-image: var(--scene-image), url('images/icon-kuliner.jpg');
+            background-size: cover;
+            background-position: center;
+            transform: scale(1.025);
+            transition: transform 1.2s ease;
+        }
+        .scene::after {
+            content: "";
+            position: absolute;
+            z-index: -1;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(18, 35, 54, .28), rgba(18, 35, 54, .08));
+        }
+        .scene.active::before { transform: scale(1); }
+        .scene .inner {
+            width: 100%;
+            padding: 22px 20px 22px 23px;
+            border-left: 3px solid transparent;
+            border-radius: 16px;
+            background: rgba(250, 249, 246, .93);
+            box-shadow: 0 14px 38px rgba(17, 31, 48, .18);
+            -webkit-backdrop-filter: blur(7px);
+            backdrop-filter: blur(7px);
+            opacity: .95;
+            transition: opacity .4s ease, border-color .4s ease, transform .4s ease;
+        }
+        .scene.active .inner {
+            opacity: 1;
+            border-color: var(--orange);
+            transform: translateY(-2px);
+        }
+
+        /* Foto latar berbeda untuk membangun suasana visual di setiap bagian. */
+        #s0 { --scene-image: url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1200&q=82'); }
+        #s1 { --scene-image: url('https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1200&q=82'); }
+        #s2 { --scene-image: url('https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1200&q=82'); }
+        #s3 { --scene-image: url('https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1200&q=82'); }
+        #s4 { --scene-image: url('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=1200&q=82'); }
+        #s5 { --scene-image: url('https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1200&q=82'); }
+        #s6 { --scene-image: url('https://images.unsplash.com/photo-1512621776951-a57141f2e9ab?auto=format&fit=crop&w=1200&q=82'); }
+        #s7 { --scene-image: url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=82'); }
+
+        h1 {
+            font-size: clamp(30px, 3.2vw, 40px);
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.01em;
+            margin: 20px 0 14px;
+        }
+        h2 {
+            font-size: clamp(23px, 2.4vw, 29px);
+            font-weight: 800;
+            line-height: 1.22;
+            letter-spacing: -0.01em;
+            margin-bottom: 14px;
+        }
+        .scene p {
+            font-size: 15.5px;
+            line-height: 1.75;
+            color: var(--gray);
+            max-width: 60ch;
+            margin-bottom: 14px;
+        }
+        .scene p b { color: var(--navy); font-weight: 700; }
+
+        .cover {
+            display: block;
+            width: 100%;
+            height: 170px;
+            object-fit: cover;
+            border-radius: 16px;
+        }
+        .scroll-hint {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 13px; font-weight: 600; margin-top: 6px;
+        }
+
+        /* ---------- Grafik batang ---------- */
+        .bars { display: grid; gap: 9px; margin: 20px 0 6px; }
+        .bar-row {
+            display: grid;
+            grid-template-columns: 108px 1fr 36px;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .bar-track {
+            height: 12px;
+            background: rgba(26, 54, 93, 0.08);
+            border-radius: 6px;
+            overflow: hidden;
+            display: flex;
+        }
+        .bar-fill { height: 100%; border-radius: 6px; }
+        .bar-seg { display: flex; height: 100%; }
+        .bar-seg span { height: 100%; }
+        .val { text-align: right; font-variant-numeric: tabular-nums; }
+        .caption { font-size: 12.5px; color: var(--gray); margin-top: 8px; }
+
+        /* ---------- Chip nama tempat ---------- */
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .chip {
+            display: inline-flex; align-items: center; gap: 8px;
+            font: 600 12.5px 'Montserrat', sans-serif;
+            color: var(--navy);
+            background: #fff;
+            border: 1.5px solid var(--line);
+            border-radius: 999px;
+            padding: 6px 12px;
+            cursor: pointer;
+        }
+        .chip:hover { border-color: var(--navy); }
+        .chip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+        .scene:not(.active) .chip { pointer-events: none; }
+
+        .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 10px;
+            padding: 13px 24px;
+            border-radius: 12px;
+            background: var(--orange-deep);
+            color: #fff;
+            font-weight: 700; font-size: 14.5px;
+            text-decoration: none;
+            box-shadow: 0 10px 25px rgba(232, 106, 51, 0.25);
+        }
+        .btn.ghost {
+            background: transparent;
+            color: var(--navy);
+            border: 1.5px solid var(--navy);
+            box-shadow: none;
+        }
+        .credit { font-size: 12px; color: var(--gray); margin-top: 26px; line-height: 1.6; }
+
+        /* ---------- Overlay di atas peta ---------- */
+        .map-nav {
+            position: fixed;
+            top: 14px; left: calc(var(--col) + 16px); right: 16px;
+            z-index: 1000;
+            display: flex; justify-content: space-between; gap: 8px;
+            pointer-events: none;
+        }
+        .pill {
+            pointer-events: auto;
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(250, 249, 246, 0.95);
+            border: 1px solid var(--line);
+            color: var(--navy);
+            font-size: 12.5px; font-weight: 700;
+            padding: 8px 14px;
+            border-radius: 999px;
+            text-decoration: none;
+            box-shadow: 0 4px 14px rgba(26, 54, 93, 0.1);
+        }
+        #legend {
+            position: fixed;
+            left: calc(var(--col) + 16px);
+            bottom: 16px;
+            max-width: calc(100vw - var(--col) - 110px);
+            z-index: 1000;
+            display: flex; flex-wrap: wrap; gap: 6px 16px;
+            background: rgba(250, 249, 246, 0.95);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 10px 14px;
+            font-size: 12px; font-weight: 600;
+        }
+        .lg { display: inline-flex; align-items: center; gap: 7px; }
+        .lg i { width: 11px; height: 11px; border-radius: 50%; background: var(--c); display: inline-block; }
+
+        #dots {
+            position: fixed;
+            right: 14px; top: 50%;
+            transform: translateY(-50%);
+            z-index: 1000;
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        #dots button {
+            position: relative;
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            border: 2px solid var(--navy);
+            background: var(--paper);
+            cursor: pointer; padding: 0;
+        }
+        #dots button::before { content: ""; position: absolute; inset: -7px; }
+        #dots button.active { background: var(--orange); border-color: var(--orange); }
+
+        /* ---------- Pin & popup ---------- */
+        .pin-icon { background: none; border: none; }
+        .pin {
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            background: var(--c);
+            color: #fff;
+            display: grid; place-items: center;
+            font-size: 13px;
+            border: 2px solid #fff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        .leaflet-popup-content { font-family: 'Montserrat', sans-serif; margin: 14px 16px; }
+        .pop b { display: block; font-size: 14px; color: var(--navy); }
+        .pop-sub { font-size: 12px; color: var(--gray); }
+        .pop p { font-size: 12.5px; line-height: 1.5; margin: 8px 0; color: var(--gray); }
+        .pop ul { list-style: none; display: grid; gap: 3px; font-size: 12.5px; padding: 0; }
+        .pop li i { width: 16px; color: var(--orange-deep); }
+        .leaflet-tooltip { font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 12px; }
+
+        /* ---------- Layar kecil: peta di atas, cerita di bawah ---------- */
+        @media (max-width: 860px) {
+            :root { --col: 100vw; }
+            #map { left: 0; right: 0; bottom: auto; height: var(--mapH); }
+            #story { width: 100%; padding-top: var(--mapH); border-right: 0; }
+            .scene { min-height: 60vh; padding: 28px 16px 40px; align-items: flex-start; }
+            .scene .inner { padding: 19px 16px 19px 19px; }
+            .map-nav { left: 12px; right: 12px; top: 10px; }
+            .pill { padding: 6px 11px; font-size: 11.5px; }
+            #legend {
+                left: 12px; right: 56px; max-width: none;
+                top: calc(var(--mapH) - 10px); bottom: auto;
+                transform: translateY(-100%);
+                padding: 7px 10px; font-size: 11px;
+            }
+            #dots { display: none; }
+            .bar-row { grid-template-columns: 96px 1fr 36px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            * { transition: none !important; }
+        }
+            .map-nav {justify-content:flex-start; flex-wrap:wrap;}
+        .base-status {margin-top:48px!important;font:11px system-ui,sans-serif;background:#fffE;padding:4px 7px;border-radius:5px;max-width:220px;}
+        .base-status:empty{display:none}
+        @media(max-width:480px){.map-nav{gap:4px}.pill{padding:5px 8px;font-size:10px}.base-status{max-width:190px}}
+    </style>
+</head>
+<body>
+
+    <div id="progress" aria-hidden="true"></div>
+
+    <nav class="map-nav" aria-label="Navigasi">
+        <a class="pill" href="index.html"><i class="fas fa-home"></i> Beranda</a>
+        <a class="pill" href="map.html"><i class="fas fa-map"></i> Peta interaktif</a>
+    <a class="pill" href="dashboard.html"><i class="fas fa-chart-bar"></i> Dashboard</a>
+    </nav>
+
+    <div id="map" role="region" aria-label="Peta sebaran kuliner Jakarta Pusat"></div>
+    <div id="legend" aria-live="polite"></div>
+    <div id="dots" role="group" aria-label="Bagian cerita"></div>
+
+    <main id="story">
+
+        <!-- 1. Pembuka -->
+        <section class="scene" id="s0">
+            <div class="inner">
+                <img class="cover" src="images/jkt.jpg" alt="Pemandangan kota Jakarta" width="800" height="340">
+                <h1>Makan di Jakarta Pusat, kecamatan demi kecamatan</h1>
+                <p><b data-v="total"></b> tempat makan di <b data-v="nKec"></b> kecamatan, dipetakan lalu diceritakan lewat peta ini. Gulir ke bawah, peta akan mengikuti ceritanya.</p>
+                <span class="scroll-hint"><i class="fas fa-arrow-down"></i> Gulir untuk mulai</span>
+            </div>
+        </section>
+
+        <!-- 2. Sebaran per kecamatan -->
+        <section class="scene" id="s1">
+            <div class="inner">
+                <h2>Titik kuliner menumpuk di <span data-v="topKec"></span></h2>
+                <p><b data-v="topKec"></b> punya <b data-v="topKecN"></b> dari <span data-v="total"></span> titik, disusul <b data-v="secondKec"></b> dengan <span data-v="secondKecN"></span>. <span data-v="restN"></span> kecamatan lainnya masing-masing hanya punya <span data-v="restMin"></span> sampai <span data-v="restMax"></span> titik. <span id="emptyS"><span data-v="emptyKec"></span> belum memiliki titik dalam dataset ini.</span></p>
+                <div class="bars" id="chart-kec"></div>
+                <p class="caption">Jumlah titik kuliner per kecamatan.</p>
+            </div>
+        </section>
+
+        <!-- 3. Zoom ke kecamatan terpadat -->
+        <section class="scene" id="s2">
+            <div class="inner">
+                <h2><span data-v="topKec"></span>, rumah bagi <span data-v="jajananTop"></span> dari <span data-v="jajananN"></span> titik jajanan</h2>
+                <p><span data-v="topKecN"></span> titik berjajar di kawasan ini, dari kedai bakmi sampai restoran seafood. Klik salah satu nama untuk melihat detailnya di peta.</p>
+                <div class="chips" data-chips="2"></div>
+            </div>
+        </section>
+
+        <!-- 4. Jenis kuliner -->
+        <section class="scene" id="s3">
+            <div class="inner">
+                <h2>Restoran paling banyak, jajanan paling sedikit</h2>
+                <p>Dari <span data-v="total"></span> titik, ada <b data-v="restoranN"></b> restoran, <b data-v="kafeN"></b> kafe, <b data-v="kedaiN"></b> kedai, dan <b data-v="jajananN"></b> tempat jajanan. Warna pin di peta mengikuti jenis ini.</p>
+                <div class="bars" id="chart-kat"></div>
+            </div>
+        </section>
+
+        <!-- 5. Harga -->
+        <section class="scene" id="s4">
+            <div class="inner">
+                <h2><span data-v="murahN"></span> tempat makan di kisaran Rp25.000 sampai Rp50.000</h2>
+                <p>Itu sekitar <b><span data-v="murahPct"></span> persen</b> dari seluruh titik. Terbanyak ada di <b data-v="murahTop"></b> (<span data-v="murahTopN"></span>), lalu <b data-v="murahSecond"></b> (<span data-v="murahSecondN"></span>). Titik abu-abu di peta adalah tempat dengan kisaran harga lebih tinggi.</p>
+            </div>
+        </section>
+
+        <!-- 6. Rating -->
+        <section class="scene" id="s5">
+            <div class="inner">
+                <h2><span data-v="topRatedN"></span> tempat dengan rating 4,8 ke atas</h2>
+                <p>Rating tertinggi, <b data-v="ratingMax"></b>, dipegang <b data-v="ratingMaxNames"></b>. Keempat tempat ini ada di <span data-v="topRatedKecN"></span> kecamatan berbeda. Klik namanya untuk melihat lokasinya.</p>
+                <div class="chips" data-chips="5"></div>
+            </div>
+        </section>
+
+        <!-- 7. Akses disabilitas -->
+        <section class="scene" id="s6">
+            <div class="inner">
+                <h2>Tidak semua tempat makan bisa diakses semua orang</h2>
+                <p>Hanya <b><span data-v="aksesYa"></span> dari <span data-v="total"></span></b> titik yang punya akses disabilitas. <span data-v="topKec"></span> punya titik terbanyak, tetapi hanya <span data-v="topKecAkses"></span> dari <span data-v="topKecN"></span> yang punya akses. <span id="zeroS">Di <span data-v="zeroAkses"></span> tidak ada satu pun.</span></p>
+                <div class="bars" id="chart-akses"></div>
+                <p class="caption">Hijau: ada akses disabilitas. Abu-abu: belum ada. Angka menunjukkan jumlah tempat beraksesibilitas dari total titik di kecamatan itu.</p>
+            </div>
+        </section>
+
+        <!-- 8. Penutup -->
+        <section class="scene" id="s7">
+            <div class="inner">
+                <h2>Sekarang giliranmu menjelajah</h2>
+                <p>Di peta interaktif kamu bisa menyaring tempat makan berdasarkan fasilitas, melihat daftar lengkapnya, dan memakai lokasi perangkatmu untuk mencari yang terdekat.</p>
+                <div class="btn-row">
+                    <a class="btn" href="map.html"><i class="fas fa-map"></i> Buka peta interaktif</a>
+                    <a class="btn ghost" href="dashboard.html"><i class="fas fa-chart-bar"></i> Analisis dashboard</a>
+                    <a class="btn ghost" href="index.html"><i class="fas fa-home"></i> Kembali ke beranda</a>
+                </div>
+                <p class="credit">Batas kecamatan: Lapak GIS 2024. Project UAS Kartografi Terintegrasi &amp; Visualisasi Data (KIVD) · Kuliner Jakpus. Seluruh angka berdasarkan dataset proyek.</p>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="js/leaflet.js"></script>
+    <script src="data/Kecamatan_JAKPUS_LN_1.js"></script>
+    <script src="data/Titik_Kuliner_Jakpus_2.js"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        if (typeof json_Titik_Kuliner_Jakpus_2 === 'undefined' || typeof json_Kecamatan_JAKPUS_LN_1 === 'undefined') {
+            document.getElementById('story').insertAdjacentHTML('afterbegin',
+                '<p style="padding:32px;font-weight:600">Data peta tidak ditemukan. Pastikan story.html berada satu folder dengan folder <code>data</code>.</p>');
+            return;
+        }
+
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const mobileMQ = window.matchMedia('(max-width: 860px)');
+
+        /* =========================================================
+           1. DATA & STATISTIK (semua angka di cerita dihitung dari sini)
+        ========================================================= */
+        // <helpers>
+        const titleCase = s => String(s || '').trim().toLowerCase().split(/\s+/)
+            .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        const fmt = n => Number(n).toFixed(1).replace('.', ',');
+        const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const listJoin = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' dan ' + a[a.length - 1];
+        // </helpers>
+
+        const data = json_Titik_Kuliner_Jakpus_2.features.map(f => {
+            const p = f.properties;
+            return {
+                id: p.id,
+                nama: p.Nama,
+                kat: p.Kategori,
+                kec: titleCase(p.Kecamatan),
+                rating: Number(p.Rating),
+                harga: p.Harga,
+                jam: p['Jam Buka'],
+                akses: p['Akses Disabilitas'] === 'Ya',
+                desk: p.Deskripsi,
+                lat: f.geometry.coordinates[1],
+                lng: f.geometry.coordinates[0]
+            };
+        });
+        const allKec = [...new Set(json_Kecamatan_JAKPUS_LN_1.features.map(f => titleCase(f.properties.WADMKC)))];
+
+        // <stats>
+        function computeStats(data, allKec) {
+            const tally = (arr, fn) => arr.reduce((m, d) => { const k = fn(d); m[k] = (m[k] || 0) + 1; return m; }, {});
+            const sortDesc = o => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+            const priceMax = h => {
+                const n = (String(h).replace(/\./g, '').match(/\d+/g) || []).map(Number);
+                return n.length ? Math.max(...n) : Infinity;
+            };
+            const isMurah = d => priceMax(d.harga) <= 50000;
+
+            const kecRows = sortDesc(tally(data, d => d.kec));
+            const kat = tally(data, d => d.kat);
+            const restRows = kecRows.slice(2);
+            const murahRows = sortDesc(tally(data.filter(isMurah), d => d.kec));
+            const topRated = data.filter(d => d.rating >= 4.8);
+            const ratingMax = Math.max(...data.map(d => d.rating));
+            const topKec = kecRows[0][0];
+            const zero = kecRows.map(r => r[0]).filter(k => !data.some(d => d.kec === k && d.akses));
+            const murahN = data.filter(isMurah).length;
+            const m1 = murahRows[0] || ['-', 0];
+            const m2 = murahRows[1] || ['-', 0];
+
+            const V = {
+                total: data.length,
+                nKec: kecRows.length,
+                topKec,
+                topKecN: kecRows[0][1],
+                secondKec: kecRows[1][0],
+                secondKecN: kecRows[1][1],
+                restN: restRows.length,
+                restMin: Math.min(...restRows.map(r => r[1])),
+                restMax: Math.max(...restRows.map(r => r[1])),
+                emptyKec: listJoin(allKec.filter(k => !kecRows.some(r => r[0] === k))),
+                restoranN: kat.Restoran || 0,
+                kafeN: kat.Kafe || 0,
+                kedaiN: kat.Kedai || 0,
+                jajananN: kat.Jajanan || 0,
+                jajananTop: data.filter(d => d.kat === 'Jajanan' && d.kec === topKec).length,
+                murahN,
+                murahPct: Math.round(murahN / data.length * 100),
+                murahTop: m1[0], murahTopN: m1[1],
+                murahSecond: m2[0], murahSecondN: m2[1],
+                topRatedN: topRated.length,
+                topRatedKecN: new Set(topRated.map(d => d.kec)).size,
+                ratingMax: fmt(ratingMax),
+                ratingMaxNames: listJoin(data.filter(d => d.rating === ratingMax).map(d => d.nama)),
+                aksesYa: data.filter(d => d.akses).length,
+                aksesTidak: data.filter(d => !d.akses).length,
+                topKecAkses: data.filter(d => d.kec === topKec && d.akses).length,
+                zeroAkses: listJoin(zero)
+            };
+            return { V, kecRows, isMurah };
+        }
+        // </stats>
+
+        const { V, kecRows, isMurah } = computeStats(data, allKec);
+
+        document.querySelectorAll('[data-v]').forEach(el => { el.textContent = V[el.dataset.v]; });
+        if (!V.emptyKec) document.getElementById('emptyS').remove();
+        if (!V.zeroAkses) document.getElementById('zeroS').remove();
+
+        /* =========================================================
+           2. GRAFIK BATANG
+        ========================================================= */
+        const KAT = {
+            Restoran: { c: '#DC2626', i: 'fa-utensils' },
+            Kafe:     { c: '#D97706', i: 'fa-coffee' },
+            Kedai:    { c: '#16A34A', i: 'fa-store' },
+            Jajanan:  { c: '#9333EA', i: 'fa-dot-circle' }
+        };
+
+        function drawBars(id, rows, summary) {
+            const el = document.getElementById(id);
+            const max = Math.max(...rows.map(r => r.v));
+            el.setAttribute('role', 'img');
+            el.setAttribute('aria-label', summary + ' ' + rows.map(r => r.label + ' ' + r.v).join(', '));
+            el.innerHTML = rows.map(r => `
+                <div class="bar-row">
+                    <span>${esc(r.label)}</span>
+                    <span class="bar-track"><span class="bar-fill" style="width:${r.v / max * 100}%;background:${r.color}"></span></span>
+                    <span class="val">${r.v}</span>
+                </div>`).join('');
+        }
+
+        drawBars('chart-kec',
+            kecRows.map(([k, n], i) => ({ label: k, v: n, color: i === 0 ? '#E86A33' : '#1A365D' })),
+            'Jumlah titik per kecamatan:');
+
+        const katCount = data.reduce((m, d) => (m[d.kat] = (m[d.kat] || 0) + 1, m), {});
+        drawBars('chart-kat',
+            Object.entries(katCount).sort((a, b) => b[1] - a[1])
+                .map(([k, n]) => ({ label: k, v: n, color: (KAT[k] || { c: '#1A365D' }).c })),
+            'Jumlah titik per jenis kuliner:');
+
+        (function drawAkses() {
+            const el = document.getElementById('chart-akses');
+            const max = Math.max(...kecRows.map(r => r[1]));
+            const rows = kecRows.map(([k, n]) => ({ k, n, ya: data.filter(d => d.kec === k && d.akses).length }));
+            el.setAttribute('role', 'img');
+            el.setAttribute('aria-label', 'Tempat dengan akses disabilitas per kecamatan: ' + rows.map(r => `${r.k} ${r.ya} dari ${r.n}`).join(', '));
+            el.innerHTML = rows.map(r => `
+                <div class="bar-row">
+                    <span>${esc(r.k)}</span>
+                    <span class="bar-track"><span class="bar-seg" style="width:${r.n / max * 100}%">
+                        <span style="width:${r.ya / r.n * 100}%;background:var(--yes)"></span>
+                        <span style="width:${(r.n - r.ya) / r.n * 100}%;background:var(--no)"></span>
+                    </span></span>
+                    <span class="val">${r.ya}/${r.n}</span>
+                </div>`).join('');
+        })();
+
+        /* =========================================================
+           3. PETA
+        ========================================================= */
+        const map = L.map('map', { zoomControl: false, scrollWheelZoom: false });
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+        // Basemap Esri World Street Map: alternatif dari OSM/CARTO yang diblokir.
+        const esriStreet = L.tileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+            {
+                maxZoom: 19,
+                attribution: 'Tiles &copy; Esri, HERE, Garmin, USGS, NGA, EPA, NPS'
+            }
+        ).addTo(map);
+
+        const localBase = L.layerGroup();
+        L.control.layers({'Peta jalan Esri':esriStreet,'Batas wilayah (lokal)':localBase},null,{position:'bottomright'}).addTo(map);
+        const basemapStatus = L.control({position:'topright'});
+        basemapStatus.onAdd = () => {const el=L.DomUtil.create('div','base-status');el.textContent='Memuat peta dasar Esri…';return el;};
+        basemapStatus.addTo(map);
+        let tileLoaded=false;
+        esriStreet.on('tileload',()=>{tileLoaded=true;basemapStatus.getContainer().textContent='';});
+        esriStreet.on('tileerror',()=>{if(!tileLoaded)basemapStatus.getContainer().textContent='Tile Esri tidak tersedia; batas dan titik lokal tetap tampil.';});
+        map.on('baselayerchange',e=>{basemapStatus.getContainer().textContent=e.layer===localBase?'Peta batas wilayah lokal · tanpa jaringan jalan':'';});
+        L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+        const baseStyle = { color: '#1A365D', weight: 1.4, opacity: 0.55, dashArray: '5 5' };
+        const hiStyle = { color: '#E86A33', weight: 4, opacity: 0.95, dashArray: null };
+        const kecLayers = {};
+        L.geoJSON(json_Kecamatan_JAKPUS_LN_1, {
+            style: baseStyle,
+            onEachFeature: (f, layer) => {
+                const name = titleCase(f.properties.WADMKC);
+                kecLayers[name] = layer;
+                layer.bindTooltip('Kecamatan ' + name, { sticky: true });
+            }
+        }).addTo(map);
+
+        function highlight(name) {
+            Object.entries(kecLayers).forEach(([k, l]) => l.setStyle(k === name ? hiStyle : baseStyle));
+            if (name && kecLayers[name]) kecLayers[name].bringToFront();
+        }
+
+        const dimLayer = L.layerGroup().addTo(map);
+        const pinLayer = L.layerGroup().addTo(map);
+        let pinMarkers = {};
+
+        function pinStyle(d, mode) {
+            if (mode === 'akses')  return d.akses ? { c: '#16A34A', i: 'fa-wheelchair' } : { c: '#94A3B8', i: 'fa-times' };
+            if (mode === 'harga')  return { c: '#E86A33', i: 'fa-tag' };
+            if (mode === 'rating') return { c: '#CA8A04', i: 'fa-star' };
+            return KAT[d.kat] || { c: '#E86A33', i: 'fa-utensils' };
+        }
+
+        function popup(d) {
+            return `<div class="pop"><b>${esc(d.nama)}</b>
+                <span class="pop-sub">${esc(d.kat)} di ${esc(d.kec)}</span>
+                <p>${esc(d.desk || '')}</p>
+                <ul>
+                    <li><i class="fas fa-star"></i> ${fmt(d.rating)}</li>
+                    <li><i class="fas fa-tag"></i> ${esc(d.harga)}</li>
+                    <li><i class="fas fa-clock"></i> ${esc(d.jam)}</li>
+                    <li><i class="fas fa-wheelchair"></i> Akses disabilitas: ${d.akses ? 'Ya' : 'Tidak'}</li>
+                </ul></div>`;
+        }
+
+        function render(s) {
+            dimLayer.clearLayers();
+            pinLayer.clearLayers();
+            pinMarkers = {};
+            data.forEach(d => {
+                if (s.focus(d)) {
+                    const st = pinStyle(d, s.mode);
+                    const m = L.marker([d.lat, d.lng], {
+                        icon: L.divIcon({
+                            className: 'pin-icon',
+                            html: `<div class="pin" style="--c:${st.c}"><i class="fas ${st.i}"></i></div>`,
+                            iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -16]
+                        }),
+                        title: d.nama,
+                        riseOnHover: true
+                    }).bindPopup(popup(d), { maxWidth: 260 });
+                    m.addTo(pinLayer);
+                    pinMarkers[d.id] = m;
+                } else {
+                    L.circleMarker([d.lat, d.lng], {
+                        radius: 5, color: '#fff', weight: 1,
+                        fillColor: '#94A3B8', fillOpacity: 0.6, interactive: false
+                    }).addTo(dimLayer);
+                }
+            });
+        }
+
+        function legend(mode) {
+            const item = (c, t) => `<span class="lg"><i style="--c:${c}"></i>${t}</span>`;
+            let html = '';
+            if (mode === 'akses')       html = item('#16A34A', 'Ada akses disabilitas') + item('#94A3B8', 'Belum ada akses');
+            else if (mode === 'harga')  html = item('#E86A33', 'Rp25.000 sampai Rp50.000') + item('#94A3B8', 'Kisaran harga lain');
+            else if (mode === 'rating') html = item('#CA8A04', 'Rating 4,8 ke atas') + item('#94A3B8', 'Rating lain');
+            else html = Object.entries(KAT).map(([k, v]) => item(v.c, k)).join('');
+            document.getElementById('legend').innerHTML = html;
+        }
+
+        function fit(s, instant) {
+            const pts = (s.fit === 'focus' ? data.filter(s.focus) : data).map(d => [d.lat, d.lng]);
+            const b = L.latLngBounds(pts);
+            const opts = { padding: [50, 50], maxZoom: 15 };
+            if (reduceMotion || instant) map.fitBounds(b, Object.assign({ animate: false }, opts));
+            else map.flyToBounds(b, Object.assign({ duration: 1.1 }, opts));
+        }
+
+        function goTo(d) {
+            const m = pinMarkers[d.id];
+            if (!m) return;
+            if (reduceMotion) {
+                map.setView([d.lat, d.lng], 16, { animate: false });
+                m.openPopup();
+            } else {
+                map.once('moveend', () => m.openPopup());
+                map.flyTo([d.lat, d.lng], 16, { duration: 0.9 });
+            }
+        }
+
+        /* =========================================================
+           4. DAFTAR SCENE: apa yang ditampilkan peta di tiap bagian
+        ========================================================= */
+        const all = () => true;
+        const S = [
+            { mode: 'kategori', focus: all, fit: 'all' },
+            { mode: 'kategori', focus: all, fit: 'all' },
+            { mode: 'kategori', focus: d => d.kec === V.topKec, fit: 'focus', kec: V.topKec },
+            { mode: 'kategori', focus: all, fit: 'all' },
+            { mode: 'harga',    focus: isMurah, fit: 'all' },
+            { mode: 'rating',   focus: d => d.rating >= 4.8, fit: 'focus', chipRating: true },
+            { mode: 'akses',    focus: all, fit: 'all' },
+            { mode: 'kategori', focus: all, fit: 'all' }
+        ];
+
+        // Chip nama tempat (bagian 3 dan 6)
+        document.querySelectorAll('[data-chips]').forEach(el => {
+            const s = S[+el.dataset.chips];
+            data.filter(s.focus).sort((a, b) => b.rating - a.rating || a.nama.localeCompare(b.nama)).forEach(d => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'chip';
+                b.innerHTML = `<span class="dot" style="--c:${pinStyle(d, s.mode).c}"></span>${esc(d.nama)}${s.chipRating ? ' (' + fmt(d.rating) + ')' : ''}`;
+                b.addEventListener('click', () => goTo(d));
+                el.appendChild(b);
+            });
+        });
+
+        /* =========================================================
+           5. SINKRONISASI SCROLL DAN PETA
+        ========================================================= */
+        const scenes = [...document.querySelectorAll('.scene')];
+        const dotsEl = document.getElementById('dots');
+        const dots = scenes.map((el, k) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.setAttribute('aria-label', 'Ke bagian ' + (k + 1) + ': ' + el.querySelector('h1, h2').textContent);
+            b.addEventListener('click', () => el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }));
+            dotsEl.appendChild(b);
+            return b;
+        });
+
+        let current = -1;
+        function activate(i) {
+            if (i === current) return;
+            const first = current === -1;
+            current = i;
+            scenes.forEach((el, k) => {
+                el.classList.toggle('active', k === i);
+                if (k === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+            });
+            dots.forEach((b, k) => b.classList.toggle('active', k === i));
+            const s = S[i];
+            map.closePopup();
+            render(s);
+            legend(s.mode);
+            highlight(s.kec || null);
+            fit(s, first);
+        }
+
+        function update() {
+            const mapH = mobileMQ.matches ? document.getElementById('map').offsetHeight : 0;
+            const ref = mapH + (window.innerHeight - mapH) / 2;
+            let idx = -1, nearest = 0, nd = Infinity;
+            scenes.forEach((el, k) => {
+                const r = el.getBoundingClientRect();
+                if (r.top <= ref && r.bottom > ref) idx = k;
+                const d = Math.abs(r.top + r.height / 2 - ref);
+                if (d < nd) { nd = d; nearest = k; }
+            });
+            if (idx === -1) idx = nearest;
+            const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+            activate(atBottom ? scenes.length - 1 : idx);
+
+            const max = document.documentElement.scrollHeight - window.innerHeight;
+            document.getElementById('progress').style.width = (max > 0 ? window.scrollY / max * 100 : 0) + '%';
+        }
+
+        let ticking = false;
+        window.addEventListener('scroll', () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => { ticking = false; update(); });
+        }, { passive: true });
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                map.invalidateSize();
+                if (current > -1) fit(S[current], true);
+            }, 200);
+        });
+
+        map.fitBounds(L.latLngBounds(data.map(d => [d.lat, d.lng])), { padding: [50, 50], animate: false });
+        update();
+    })();
+    </script>
+</body>
+</html>

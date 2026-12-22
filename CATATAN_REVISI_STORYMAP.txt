@@ -1,0 +1,8 @@
+REVISI STORYMAP - KULINER JAKARTA PUSAT
+
+1. Basemap story.html menggunakan OpenStreetMap Standard sebagai basemap utama.
+   Jika tile OSM mengalami error, StoryMap mencoba menambahkan CARTO Voyager sebagai alternatif.
+2. Setiap section StoryMap memiliki foto latar bertema makanan/kuliner dengan overlay dan kartu narasi semi-transparan agar teks tetap terbaca.
+3. Foto latar menggunakan URL Unsplash sehingga membutuhkan koneksi internet.
+4. Jalankan dari folder proyek dengan: python -m http.server 8000
+   Kemudian buka http://localhost:8000
